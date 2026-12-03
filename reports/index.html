@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangalore RAG Chatbot: project report</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #191919; --muted: #5b6068; --line: #dfe2e6; --surface-2: #eef0f3;
+  --s1: #257de0; --s2: #f47230; --link: #1757ac;
+  --good: #006c10; --good-bg: #e3f4e6; --bad: #b3261e; --bad-bg: #fbe4e2; --warn: #8a5a00; --warn-bg: #fdf0d2;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101214; --surface: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #2e3236; --surface-2: #22262a;
+    --s1: #338ced; --s2: #e76624; --link: #84b9f3;
+    --good: #5fd477; --good-bg: #12301a; --bad: #ff8a80; --bad-bg: #3a1a18; --warn: #f5c35a; --warn-bg: #3a2c0c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101214; --surface: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #2e3236; --surface-2: #22262a;
+  --s1: #338ced; --s2: #e76624; --link: #84b9f3;
+  --good: #5fd477; --good-bg: #12301a; --bad: #ff8a80; --bad-bg: #3a1a18; --warn: #f5c35a; --warn-bg: #3a2c0c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); }
+a { color: var(--link); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px 56px; }
+header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-bottom: 0; }
+.brand { padding: 22px 0 6px; }
+.brand small { color: var(--muted); font-size: 0.85rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 4px 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 1.25rem; margin: 40px 0 6px; text-wrap: balance; }
+h3 { font-size: 1rem; margin: 22px 0 4px; }
+p { margin: 8px 0; }
+.lede { color: var(--muted); max-width: 70ch; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+nav a { text-decoration: none; color: var(--muted); padding: 10px 14px; border-bottom: 3px solid transparent; font-weight: 500; }
+nav a:hover { color: var(--fg); }
+nav a.on { color: var(--fg); border-bottom-color: var(--s1); }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 18px 0 6px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat .v { font-size: 2.1rem; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; }
+.stat .l { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+.card > :first-child { margin-top: 0; } .card > :last-child { margin-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th { text-align: left; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.tablewrap.tall { max-height: 560px; overflow-y: auto; }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.pill.ok { background: var(--good-bg); color: var(--good); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.neutral { background: var(--surface-2); color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 10px; margin: 14px 0; }
+.chart h3 { margin: 0 0 2px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 4px; color: var(--muted); font-size: 0.88rem; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+svg text { font-family: var(--font); }
+.seg { display: flex; gap: 2px; height: 30px; margin: 8px 0; }
+.seg div { border-radius: 4px; color: #fff; font-size: 0.82rem; font-weight: 600; padding: 0 8px; display: flex; align-items: center; white-space: nowrap; }
+details { margin: 8px 0; } summary { cursor: pointer; color: var(--link); }
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 14px 0; }
+.flow .step { flex: 1 1 130px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.flow .step.g { border-color: var(--s2); }
+.flow .step b { display: block; } .flow .step span { color: var(--muted); font-size: 0.86rem; }
+.flow .arrow { align-self: center; color: var(--muted); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+.filters input, .filters select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); min-width: 200px; }
+footer { color: var(--muted); font-size: 0.82rem; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 640px) { h1 { font-size: 1.5rem; } .stat .v { font-size: 1.7rem; } }
+@media print {
+  body { background: #fff; } nav, .filters, summary { display: none; } details > * { display: block; }
+  .tablewrap.tall { max-height: none; overflow: visible; } .card, .stat, .chart { break-inside: avoid; }
+  header.top { border: 0; } h2 { break-after: avoid; }
+}
+
+.toc { columns: 2 300px; column-gap: 32px; margin: 16px 0; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.toc a { display: block; padding: 2px 0; text-decoration: none; break-inside: avoid; }
+.toc .n { color: var(--muted); display: inline-block; width: 2.4em; font-variant-numeric: tabular-nums; }
+h2[id], h3[id] { scroll-margin-top: 12px; }
+h2 .n, h3 .n { color: var(--muted); font-weight: 500; margin-right: 8px; }
+h3 { margin-top: 26px; }
+pre.code { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 0.83rem/1.5 var(--mono); margin: 10px 0; white-space: pre; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 14px 0; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.diagram figcaption { color: var(--muted); font-size: 0.86rem; margin-top: 6px; }
+figure.diagram { margin: 14px 0; }
+.callout { border-left: 4px solid var(--s1); background: var(--surface); border-radius: 0 8px 8px 0; padding: 10px 14px; margin: 12px 0; }
+.callout.warn { border-left-color: var(--s2); }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 20px; margin: 12px 0; }
+.meta dt { color: var(--muted); } .meta dd { margin: 0; }
+.sq-box { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.2; }
+.sq-life { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.sq-msg { stroke: var(--s1); stroke-width: 1.6; fill: none; }
+.sq-ret { stroke: var(--muted); stroke-width: 1.4; fill: none; stroke-dasharray: 5 3; }
+.sq-note { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1; }
+.sq-t { font-size: 11.5px; fill: var(--fg); } .sq-h { font-size: 12px; font-weight: 600; fill: var(--fg); }
+.sq-n { font-size: 11px; fill: var(--warn); }
+.ah-s1 { fill: var(--s1); } .ah-mu { fill: var(--muted); } .ah-s2 { fill: var(--s2); }
+.d-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; } .d-box.g { stroke: var(--s2); } .d-box.ext { stroke-dasharray: 5 4; }
+.d-box.core { fill: var(--surface-2); stroke: var(--s1); } .d-box.db { fill: var(--surface-2); stroke: var(--fg); }
+.d-t1 { font-size: 13px; font-weight: 600; fill: var(--fg); } .d-t2 { font-size: 11.5px; fill: var(--muted); }
+.d-line { stroke: var(--s1); stroke-width: 1.7; fill: none; } .d-line.dash { stroke: var(--muted); stroke-dasharray: 5 4; } .d-line.g { stroke: var(--s2); }
+.d-lbl { font-size: 11px; fill: var(--muted); }
+@media print { .toc { columns: 2; } .diagram svg { min-width: 0; } }
+</style></head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><small>Bangalore RAG Chatbot · project report</small>
+  <h1>Bangalore RAG Chatbot: project report</h1><p class="lede">Status, results and evidence · 2026-12-03 · answers only from the knowledge base, protected, and cheap to run.</p></div>
+  <nav><a href="index.html" class=on>Overview</a><a href="evaluation.html">Evaluation</a><a href="token-optimisation.html">Token optimisation</a><a href="guardrails.html">Guardrails</a><a href="hld.html">HLD</a><a href="lld.html">LLD</a><a href="architecture.html">Architecture</a></nav>
+</div></header>
+<main class="wrap">
+
+<div class="stats">
+  <div class="stat"><div class="v">104/104</div><div class="l">tests and checks passed (97 scenarios + 7 pipeline checks)</div></div>
+  <div class="stat"><div class="v">−32%</div><div class="l">tokens per call on the same questions (the free tier allows 200,000 a day)</div></div>
+  <div class="stat"><div class="v">32 of 91</div><div class="l">evaluation questions needed no AI call at all</div></div>
+  <div class="stat"><div class="v">18 / 18</div><div class="l">attack attempts blocked (the first guardrail version missed 15 of them)</div></div>
+</div>
+
+<h2>What this project is</h2>
+<p class="lede">A small chatbot that answers questions about Bangalore using only a knowledge base built from two versions of a city profile (an old 2024 version and a current 2026 version). Clicking “Update embeddings” switches the knowledge base from v1 to v2, so the same question gets the new answer. It demonstrates how to keep an AI assistant in step with changing documents, and how to keep it safe and cheap to run.</p>
+
+<h2>Reports</h2>
+<div class="grid2"><div class="card" style="margin:0"><h3 style="margin-top:0"><a href="evaluation.html">Evaluation report</a></h3><p class="muted" style="margin:0">104 tests and checks, scores 1-10, every scenario searchable.</p></div><div class="card" style="margin:0"><h3 style="margin-top:0"><a href="token-optimisation.html">Token optimisation report</a></h3><p class="muted" style="margin:0">32% fewer tokens per call, what was changed and why.</p></div><div class="card" style="margin:0"><h3 style="margin-top:0"><a href="guardrails.html">Guardrails report</a></h3><p class="muted" style="margin:0">Live attack and bad-answer tests, with before and after.</p></div><div class="card" style="margin:0"><h3 style="margin-top:0"><a href="hld.html">High-level design (HLD)</a></h3><p class="muted" style="margin:0">Requirements, architecture, decisions, security, operations, risks, traceability.</p></div><div class="card" style="margin:0"><h3 style="margin-top:0"><a href="lld.html">Low-level design (LLD)</a></h3><p class="muted" style="margin:0">Every module, algorithm, schema, setting and error path, with sequence diagrams.</p></div><div class="card" style="margin:0"><h3 style="margin-top:0"><a href="architecture.html">Architecture</a></h3><p class="muted" style="margin:0">How the pieces fit together, in one diagram.</p></div></div>
+
+<h2>Requirements and status</h2>
+<div class="tablewrap "><table><thead><tr><th class="">Requirement</th><th class="">Status</th><th class="">Where / evidence</th></tr></thead><tbody><tr><td class="">Two HTML data files: v1 (old population) and v2 (current population and recent changes)</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">Data/Beng_old.html, Data/Beng_new.html</span></td></tr><tr><td class="">Chatbot that answers Bangalore questions from those files</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">app.py, rag.py · <a href="evaluation.html">report</a></span></td></tr><tr><td class="">Embeddings and a RAG pipeline</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">ingest.py (MiniLM embeddings, Chroma) · <a href="architecture.html">report</a></span></td></tr><tr><td class="">Starts on v1; a UI button re-indexes the DB with v2</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">“Update embeddings” button · <a href="architecture.html">report</a></span></td></tr><tr><td class="">Answers must always come from the RAG DB</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">Strict prompt + output guardrail (numbers, names, wording) · <a href="guardrails.html">report</a></span></td></tr><tr><td class="">Simple UI toolkit and a free vector DB</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">Gradio and Chroma</span></td></tr><tr><td class="">Use LangChain with Groq’s free model through the OpenAI-compatible interface</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">ChatOpenAI with Groq base URL</span></td></tr><tr><td class="">Free embeddings</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">Hugging Face all-MiniLM-L6-v2, runs locally</span></td></tr><tr><td class="">Input guardrail</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">guardrails.check_input · <a href="guardrails.html">report</a></span></td></tr><tr><td class="">Output guardrail</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">guardrails.check_output · <a href="guardrails.html">report</a></span></td></tr><tr><td class="">Reduce LLM token consumption</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">Low reasoning effort, caps, pruning, relevance gate, cache · <a href="token-optimisation.html">report</a></span></td></tr><tr><td class="">Chat history and a response cache using standard LangChain components</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">InMemoryChatMessageHistory, trim_messages, SQLiteCache · <a href="token-optimisation.html">report</a></span></td></tr><tr><td class="">Evaluation with a 1-10 score and at least 20 stress scenarios</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">evaluate.py: 97 scenarios + 7 checks · <a href="evaluation.html">report</a></span></td></tr><tr><td class="">HLD and LLD documents</td><td class=""><span class="pill ok">✓ Done</span></td><td class=""><span class="small">reports/hld.html, reports/lld.html · <a href="hld.html">report</a></span></td></tr></tbody></table></div>
+
+<h2>Highlights</h2>
+<div class="grid2">
+ <div class="card"><h3>Answers come only from the knowledge base</h3><p>The chatbot refuses rather than guesses. An answer check rejects any number or name that is not in the retrieved facts, so the AI cannot quietly bring in outside knowledge.</p></div>
+ <div class="card"><h3>Protected both ways</h3><p>An input guardrail stops injection attempts, disguised attacks, unsafe requests and removes personal data. An output guardrail catches invented facts, leaks, links and code.</p></div>
+ <div class="card"><h3>Cheaper to run</h3><p>Fewer tokens per question, no AI call at all for blocked or unrelated questions, and repeated questions answered from a cache.</p></div>
+ <div class="card"><h3>Follow-up questions</h3><p>A short, clean chat history lets people ask “And the metro?”. Attacks and refusals are never remembered, and history is wiped when the data version changes.</p></div>
+</div>
+
+<h2>Risks and limits</h2>
+<div class="card"><ul>
+ <li><b>Free-tier quota.</b> Groq allows 200,000 tokens a day on the free tier. Heavy testing used it all and one evaluation run was cut short. Paid tier, or fewer full runs, removes this.</li>
+ <li><b>Rule-based guardrails.</b> They are strong against the tested attacks but are not true understanding. A wrong claim built only from facts that are in the knowledge base is not detected. <a href="guardrails.html">Details</a>.</li>
+ <li><b>Chat history is in memory.</b> It is lost when the app restarts. Fine for a demo; a database would be needed for production.</li>
+ <li><b>One data version at a time.</b> By design, so old facts never mix with new ones.</li>
+ <li><b>Sample data.</b> The knowledge base is illustrative text, not authoritative statistics.</li>
+</ul></div>
+
+<h2>Possible next steps</h2>
+<div class="card"><ul>
+ <li>Re-run the evaluation after the daily limit resets, then regenerate these reports (two commands below).</li>
+ <li>Persist chat history and the cache in a shared store if more than one server will run the app.</li>
+ <li>Add an AI-judge evaluation for answer quality on top of the current rule-based scores.</li>
+ <li>Run the evaluation in CI with <code>--min-avg</code> and <code>--max-avg-tokens</code> so a regression fails the build.</li>
+</ul></div>
+
+<h2>How to run</h2>
+<div class="card"><pre style="margin:0;white-space:pre-wrap" class="mono">.venv/bin/python app.py                  # start the chatbot (or ./run.sh to auto-restart on a crash)
+.venv/bin/python evaluate.py             # run the evaluation (cached; add --no-cache for fresh calls)
+.venv/bin/python generate_reports.py     # rebuild these reports</pre></div>
+
+<footer>Generated 2026-12-03 by generate_reports.py · Model: openai/gpt-oss-20b (Groq) · Embeddings: all-MiniLM-L6-v2 (local) · Vector DB: Chroma · Framework: LangChain</footer>
+</main>
+<script></script>
+</body></html>

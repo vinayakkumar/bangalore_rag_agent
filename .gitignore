@@ -1,0 +1,8 @@
+.env
+.venv/
+chroma_db/
+__pycache__/
+install.log
+llm_cache.db
+.eval_llm_cache.db
+evaluation_report.json

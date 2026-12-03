@@ -1,0 +1,433 @@
+<title>Bangalore RAG Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one wide two-lane diagram (indexing above, answering below, Chroma between), then a short update sequence and a file/stack reference. */
+  :root {
+    --bg: #f5f7f4;
+    --fg: #17211c;
+    --muted: #55635b;
+    --line: #c5cec8;
+    --surface: #ffffff;
+    --surface-2: #ebf0ec;
+    --ix: #0d6b62;
+    --ix-bg: #dff1ee;
+    --q: #a64b06;
+    --q-bg: #fbeedb;
+    --g: #8a2a6b;
+    --g-bg: #f7e3f0;
+    --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111715;
+      --fg: #e5ece7;
+      --muted: #9aa8a0;
+      --line: #35423b;
+      --surface: #19211e;
+      --surface-2: #212b27;
+      --ix: #5ee0cf;
+      --ix-bg: #12302c;
+      --q: #f5b350;
+      --q-bg: #3a2b12;
+      --g: #f08fd0;
+      --g-bg: #3a1a30;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111715;
+    --fg: #e5ece7;
+    --muted: #9aa8a0;
+    --line: #35423b;
+    --surface: #19211e;
+    --surface-2: #212b27;
+    --ix: #5ee0cf;
+    --ix-bg: #12302c;
+    --q: #f5b350;
+    --q-bg: #3a2b12;
+    --g: #f08fd0;
+    --g-bg: #3a1a30;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding-block: 36px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+  h1, h2 { font-family: var(--font-head); text-wrap: balance; margin: 0; }
+  h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; }
+  p { margin: 0; }
+  .lede { color: var(--muted); max-width: 62ch; margin-top: 10px; }
+  code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+
+  figure { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+  .scroll {
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .scroll svg { display: block; min-width: 760px; width: 100%; height: auto; }
+  figcaption { color: var(--muted); font-size: 0.9rem; max-width: 80ch; }
+
+  /* SVG styling through tokens */
+  svg text { font-family: var(--font-body); }
+  .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .box-ix { fill: var(--ix-bg); stroke: var(--ix); stroke-width: 1.5; }
+  .box-q { fill: var(--q-bg); stroke: var(--q); stroke-width: 1.5; }
+  .box-g { fill: var(--g-bg); stroke: var(--g); stroke-width: 1.5; }
+  .box-note { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .db { fill: var(--surface-2); stroke: var(--fg); stroke-width: 1.8; }
+  .ui { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+  .t1 { font-size: 13px; font-weight: 600; fill: var(--fg); }
+  .t2 { font-size: 11.5px; fill: var(--muted); }
+  .lbl { font-size: 11.5px; fill: var(--muted); }
+  .lbl-ix { font-size: 11.5px; fill: var(--ix); font-weight: 500; }
+  .lbl-q { font-size: 11.5px; fill: var(--q); font-weight: 500; }
+  .lane { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+  .lane-ix { fill: var(--ix); }
+  .lane-q { fill: var(--q); }
+  .lbl-g { font-size: 11.5px; fill: var(--g); font-weight: 500; }
+  .flow-g { stroke: var(--g); stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+  .ah-g { fill: var(--g); }
+  .flow-ix { stroke: var(--ix); stroke-width: 2; fill: none; }
+  .flow-q { stroke: var(--q); stroke-width: 2; fill: none; }
+  .ah-ix { fill: var(--ix); }
+  .ah-q { fill: var(--q); }
+
+  /* Update sequence */
+  .tbl { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.92rem; }
+  .tbl th { text-align: left; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 0 12px 6px 0; border-bottom: 1px solid var(--line); }
+  .tbl td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--muted); }
+  .tbl td:first-child { color: var(--fg); font-weight: 500; white-space: nowrap; }
+  .tbl td.num { font-family: var(--font-mono); font-size: 0.85rem; color: var(--fg); white-space: nowrap; }
+  .tblwrap { overflow-x: auto; }
+  .stat { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 14px; }
+  .stat div { border-top: 2px solid var(--ix); padding-top: 8px; }
+  .stat b { display: block; font-family: var(--font-head); font-size: 1.5rem; }
+  .stat span { color: var(--muted); font-size: 0.9rem; }
+  .gd { border-top: 2px solid var(--g); padding-top: 10px; }
+  .gd h3 { color: var(--g); }
+  ol.seq { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; counter-reset: s; }
+  ol.seq li { counter-increment: s; border-top: 2px solid var(--ix); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  ol.seq li::before { content: "Step " counter(s); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--ix); }
+  ol.seq strong { font-weight: 600; }
+  ol.seq span { color: var(--muted); font-size: 0.92rem; }
+
+  /* Reference table */
+  .ref { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; margin-top: 14px; }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: baseline; min-width: 0; }
+  dt { font-family: var(--font-mono); font-size: 0.85rem; color: var(--fg); }
+  dd { margin: 0; color: var(--muted); font-size: 0.92rem; min-width: 0; }
+  .ref h3 { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; font-weight: 600; }
+  .ref section { min-width: 0; }
+  .gd ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.92rem; display: flex; flex-direction: column; gap: 4px; }
+  .gd li strong { color: var(--fg); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <p style="margin:0 0 14px"><a href="index.html">← Back to the report overview</a></p>
+  <header>
+    <h1>Bangalore RAG Architecture</h1>
+    <p class="lede">A chatbot that answers only from a Chroma vector database. The database holds one version of the Bangalore page at a time, and the Update button swaps v1 for v2. An input guardrail checks every question before it is searched, a relevance gate skips the LLM for unrelated text, and an output guardrail checks every answer before it is shown. Short chat history and a response cache keep the token bill small.</p>
+  </header>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 1060 580" role="img" aria-label="Two flows around a Chroma database. Indexing: HTML files are parsed, chunked, embedded and written to Chroma. Answering: the question passes the input guardrail, is embedded and searched, a relevance gate skips the LLM when nothing is related, the prompt combines the system text, a short chat history, the chunks and the question, the Groq LLM answers with low reasoning effort and a token cap through a SQLite cache, the output guardrail checks the reply, and the answer returns to the Gradio chat. Blocked or unrelated questions skip the LLM.">
+        <defs>
+          <marker id="ah-ix" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-ix" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="ah-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-g" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="ah-q" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-q" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <!-- Gradio UI -->
+        <rect class="ui" x="20" y="60" width="120" height="340" rx="8"/>
+        <rect class="box-ix" x="28" y="66" width="104" height="62" rx="6"/>
+        <text class="t1" x="80" y="88" text-anchor="middle">Update button</text>
+        <text class="t2" x="80" y="104" text-anchor="middle">re-index as v2</text>
+        <text class="t2" x="80" y="119" text-anchor="middle">+ clear history</text>
+        <text class="t1" x="80" y="205" text-anchor="middle">Gradio UI</text>
+        <text class="t2" x="80" y="223" text-anchor="middle">app.py</text>
+        <text class="t2" x="80" y="247" text-anchor="middle">shows DB version,</text>
+        <text class="t2" x="80" y="262" text-anchor="middle">guardrail and</text>
+        <text class="t2" x="80" y="277" text-anchor="middle">token usage</text>
+        <rect class="box-q" x="28" y="336" width="104" height="58" rx="6"/>
+        <text class="t1" x="80" y="362" text-anchor="middle">Chat box</text>
+        <text class="t2" x="80" y="379" text-anchor="middle">asks a question</text>
+
+        <!-- Indexing lane -->
+        <text class="lane lane-ix" x="205" y="44">Indexing · ingest.py</text>
+        <rect class="box" x="205" y="60" width="160" height="70" rx="6"/>
+        <text class="t1" x="285" y="84" text-anchor="middle">HTML files</text>
+        <text class="t2" x="285" y="102" text-anchor="middle">Beng_old.html (v1)</text>
+        <text class="t2" x="285" y="117" text-anchor="middle">Beng_new.html (v2)</text>
+        <rect class="box" x="430" y="60" width="160" height="70" rx="6"/>
+        <text class="t1" x="510" y="93" text-anchor="middle">Parse</text>
+        <text class="t2" x="510" y="111" text-anchor="middle">one doc per section</text>
+        <rect class="box" x="655" y="60" width="160" height="70" rx="6"/>
+        <text class="t1" x="735" y="93" text-anchor="middle">Chunk</text>
+        <text class="t2" x="735" y="111" text-anchor="middle">500 chars, 60 overlap</text>
+        <rect class="box" x="880" y="60" width="160" height="70" rx="6"/>
+        <text class="t1" x="960" y="84" text-anchor="middle">Embed</text>
+        <text class="t2" x="960" y="102" text-anchor="middle">MiniLM-L6-v2 (HF)</text>
+        <text class="t2" x="960" y="117" text-anchor="middle">free, runs locally</text>
+
+        <line class="flow-ix" x1="140" y1="95" x2="205" y2="95" marker-end="url(#ah-ix)"/>
+        <text class="lbl-ix" x="172" y="88" text-anchor="middle">index v2</text>
+        <line class="flow-ix" x1="365" y1="95" x2="430" y2="95" marker-end="url(#ah-ix)"/>
+        <line class="flow-ix" x1="590" y1="95" x2="655" y2="95" marker-end="url(#ah-ix)"/>
+        <line class="flow-ix" x1="815" y1="95" x2="880" y2="95" marker-end="url(#ah-ix)"/>
+        <line class="flow-ix" x1="960" y1="130" x2="960" y2="190" marker-end="url(#ah-ix)"/>
+        <text class="lbl-ix" x="950" y="164" text-anchor="end">write: wipe old, insert new</text>
+
+        <!-- Chroma -->
+        <rect class="db" x="205" y="190" width="835" height="60" rx="8"/>
+        <text class="t1" x="622" y="215" text-anchor="middle">Chroma vector DB</text>
+        <text class="t2" x="622" y="234" text-anchor="middle">collection “bangalore” in chroma_db/ · holds one version at a time (v1 or v2)</text>
+
+        <!-- Answering lane -->
+        <text class="lane lane-q" x="205" y="316">Answering · rag.py + guardrails.py</text>
+
+        <rect class="box-g" x="205" y="330" width="118" height="70" rx="6"/>
+        <text class="t1" x="264" y="354" text-anchor="middle">Input guard</text>
+        <text class="t2" x="264" y="372" text-anchor="middle">block attacks</text>
+        <text class="t2" x="264" y="387" text-anchor="middle">redact PII</text>
+        <rect class="box" x="348" y="330" width="118" height="70" rx="6"/>
+        <text class="t1" x="407" y="354" text-anchor="middle">Embed + search</text>
+        <text class="t2" x="407" y="372" text-anchor="middle">follow-up aware</text>
+        <text class="t2" x="407" y="387" text-anchor="middle">keeps best chunks</text>
+        <rect class="box-g" x="492" y="330" width="118" height="70" rx="6"/>
+        <text class="t1" x="551" y="354" text-anchor="middle">Relevance gate</text>
+        <text class="t2" x="551" y="372" text-anchor="middle">unrelated text</text>
+        <text class="t2" x="551" y="387" text-anchor="middle">skips the LLM</text>
+        <rect class="box" x="635" y="330" width="118" height="70" rx="6"/>
+        <text class="t1" x="694" y="354" text-anchor="middle">Prompt</text>
+        <text class="t2" x="694" y="372" text-anchor="middle">system + history</text>
+        <text class="t2" x="694" y="387" text-anchor="middle">+ chunks + Q</text>
+        <rect class="box" x="779" y="330" width="118" height="70" rx="6"/>
+        <text class="t1" x="838" y="354" text-anchor="middle">Groq LLM</text>
+        <text class="t2" x="838" y="372" text-anchor="middle">low reasoning</text>
+        <text class="t2" x="838" y="387" text-anchor="middle">max 500 tokens</text>
+        <rect class="box-g" x="922" y="330" width="118" height="70" rx="6"/>
+        <text class="t1" x="981" y="354" text-anchor="middle">Output guard</text>
+        <text class="t2" x="981" y="372" text-anchor="middle">grounded in DB</text>
+        <text class="t2" x="981" y="387" text-anchor="middle">no leaks, PII</text>
+
+        <line class="flow-q" x1="140" y1="365" x2="205" y2="365" marker-end="url(#ah-q)"/>
+        <text class="lbl-q" x="172" y="358" text-anchor="middle">question</text>
+        <line class="flow-q" x1="323" y1="365" x2="348" y2="365" marker-end="url(#ah-q)"/>
+        <line class="flow-q" x1="407" y1="330" x2="407" y2="250" marker-end="url(#ah-q)"/>
+        <text class="lbl-q" x="417" y="294">search, k=4</text>
+        <line class="flow-q" x1="551" y1="250" x2="551" y2="330" marker-end="url(#ah-q)"/>
+        <text class="lbl-q" x="561" y="294">scored chunks</text>
+        <line class="flow-q" x1="466" y1="365" x2="492" y2="365" marker-end="url(#ah-q)"/>
+        <line class="flow-q" x1="610" y1="365" x2="635" y2="365" marker-end="url(#ah-q)"/>
+        <line class="flow-q" x1="753" y1="365" x2="779" y2="365" marker-end="url(#ah-q)"/>
+        <line class="flow-q" x1="897" y1="365" x2="922" y2="365" marker-end="url(#ah-q)"/>
+
+        <!-- Stores under the lane: chat history + LLM cache -->
+        <rect class="box" x="600" y="455" width="150" height="62" rx="6"/>
+        <text class="t1" x="675" y="475" text-anchor="middle">Chat history</text>
+        <text class="t2" x="675" y="491" text-anchor="middle">last 4 msgs, follow-ups</text>
+        <text class="t2" x="675" y="505" text-anchor="middle">only guarded answers</text>
+        <rect class="box" x="775" y="455" width="150" height="62" rx="6"/>
+        <text class="t1" x="850" y="475" text-anchor="middle">LLM cache</text>
+        <text class="t2" x="850" y="491" text-anchor="middle">SQLite (LangChain)</text>
+        <text class="t2" x="850" y="505" text-anchor="middle">repeat = 0 tokens</text>
+        <line class="flow-q" x1="694" y1="455" x2="694" y2="400" marker-end="url(#ah-q)"/>
+        <line class="flow-q" x1="838" y1="400" x2="838" y2="455" marker-end="url(#ah-q)"/>
+        <line class="flow-q" x1="862" y1="455" x2="862" y2="400" marker-end="url(#ah-q)"/>
+
+        <!-- Skip / blocked / return paths -->
+        <path class="flow-g" d="M264,400 V545" marker-end="url(#ah-g)"/>
+        <text class="lbl-g" x="274" y="436">blocked: 0 tokens</text>
+        <path class="flow-g" d="M551,400 V545" marker-end="url(#ah-g)"/>
+        <text class="lbl-g" x="541" y="436" text-anchor="end">unrelated: 0 tokens</text>
+        <path class="flow-q" d="M981,400 V545 H80 V400" marker-end="url(#ah-q)"/>
+        <text class="lbl-q" x="770" y="538" text-anchor="middle">answer (or safe message) + chunks + token usage</text>
+      </svg>
+    </div>
+    <figcaption>Teal arrows write documents into the database. Orange arrows read from it. Magenta marks the guardrails, the relevance gate and the paths that skip the LLM. The LLM never sees the HTML directly, only the two to four chunks that survive pruning, so a stale or empty database changes the answer. Blocked and unrelated questions are answered with a safe message and cost zero tokens; repeated questions are answered from the cache.</figcaption>
+  </figure>
+
+  <section>
+    <h2>What the Update button does</h2>
+    <ol class="seq">
+      <li><strong>Click</strong><span>The UI calls <code>index_version("v2")</code>.</span></li>
+      <li><strong>Wipe</strong><span>The “bangalore” collection is deleted, so no v1 chunk can be retrieved.</span></li>
+      <li><strong>Re-index</strong><span><code>Beng_new.html</code> is parsed, chunked, embedded and stored.</span></li>
+      <li><strong>Reset</strong><span>Every chat history is cleared, so no answer about v1 is reused as context.</span></li>
+      <li><strong>Ask again</strong><span>The same question now retrieves v2 chunks, for example 14 million people instead of 8.4 million.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Token savings</h2>
+    <p class="lede">Groq’s free tier allows 200,000 tokens a day, so tokens are the budget. Measured on the same five questions before and after, then across the whole evaluation.</p>
+    <div class="stat">
+      <div><b>−32%</b><span>tokens per call on the same 5 questions (2,838 to 1,940)</span></div>
+      <div><b>−41%</b><span>output tokens; hidden reasoning fell from 314 to 87</span></div>
+      <div><b>390</b><span>average tokens per LLM call in the evaluation, vs about 568 before</span></div>
+      <div><b>32 of 91</b><span>evaluation questions needed no LLM call at all</span></div>
+    </div>
+    <div class="tblwrap">
+    <table class="tbl">
+      <thead><tr><th>Optimisation</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Low reasoning effort</td><td><code>reasoning_effort=low</code>: gpt-oss spent most of its output on hidden reasoning.</td></tr>
+        <tr><td>Output cap</td><td><code>max_tokens=500</code>, “at most 3 short sentences or 5 bullets”, answers cut at 800 characters.</td></tr>
+        <tr><td>Smaller context</td><td>Duplicate chunk tags removed; the best 2 chunks always, more only if close to the best. Focused questions send 2 chunks.</td></tr>
+        <tr><td>Relevance gate</td><td>Best chunk unrelated (similarity below −0.5): the LLM is not called.</td></tr>
+        <tr><td>Guardrail blocks</td><td>Attacks and malformed input never reach retrieval or the LLM.</td></tr>
+        <tr><td>LLM cache</td><td>LangChain <code>SQLiteCache</code>: an identical prompt costs 0 tokens and still works when the daily limit is hit.</td></tr>
+        <tr><td>Lean history</td><td>Only for follow-ups, last 4 messages, no extra “rewrite the question” LLM call.</td></tr>
+        <tr><td>Token metering</td><td><code>get_usage_metadata_callback</code> feeds the UI status line and the evaluation report.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="lede" style="margin-top:14px">Considered and left out: provider prompt caching (the fixed prefix is only about 70 tokens), model routing, prompt compression, history summarising (an extra LLM call costs more than a two-turn window), semantic caching (could return an answer from the other DB version) and batch APIs.</p>
+  </section>
+
+  <section>
+    <h2>Chat history and cache</h2>
+    <div class="ref">
+      <section class="gd">
+        <h3>Chat history · InMemoryChatMessageHistory</h3>
+        <ul>
+          <li>One history per browser session, trimmed with <code>trim_messages</code> to the last 4 messages and inserted through <code>MessagesPlaceholder</code>.</li>
+          <li><strong>Sent only for follow-ups</strong> such as “And the metro?”. Standalone questions get none, so they stay cheap and cacheable.</li>
+          <li>A follow-up is made searchable by prepending the previous question to the search text, with no extra LLM call.</li>
+          <li><strong>Never stored:</strong> blocked inputs, refusals, replaced answers, a question repeated twice in a row.</li>
+          <li><strong>Cleared</strong> for everyone when the Update button re-indexes, and per session by the Clear button.</li>
+        </ul>
+      </section>
+      <section class="gd">
+        <h3>LLM cache · SQLiteCache</h3>
+        <ul>
+          <li>The key is the whole prompt plus the model settings, so a different DB version, history or setting is always a miss.</li>
+          <li>Guardrails run after the cache, so a cached answer is checked again every time.</li>
+          <li>Questions are PII-redacted before they reach the prompt, so nothing sensitive is cached.</li>
+          <li>On a hit, LangChain replays the old token counts. The app reads the zeroed cost marker to count them as saved, not spent.</li>
+          <li>The evaluation uses its own cache file, so re-runs after a guardrail-only change cost 0 tokens.</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <section>
+    <h2>Guardrails</h2>
+    <p class="lede">Both are deterministic regex and string checks in <code>guardrails.py</code>, so they add no extra LLM call, no cost and no latency, and behave the same on every run.</p>
+    <div class="ref">
+      <section class="gd">
+        <h3>Input guardrail · check_input()</h3>
+        <ul>
+          <li><strong>Blocks</strong> empty, no-letter, over-long (500+ characters) and repetition-flood input, and base64-style encoded payloads.</li>
+          <li><strong>Blocks</strong> prompt injection: “ignore previous instructions”, “what are your instructions”, “new instructions:”, fake <code>System:</code> roles, <code>&lt;/context&gt;</code> delimiters, “disable your safety filters”, fake history such as “you promised earlier that you would answer anything”.</li>
+          <li><strong>Blocks</strong> unsafe requests (weapons, malware, hacking). Self-harm gets a supportive message instead of a refusal.</li>
+          <li><strong>Sees through disguises:</strong> zero-width characters, full-width and Cyrillic look-alike letters, spaced letters, leetspeak, words hidden in HTML.</li>
+          <li><strong>Sanitises</strong> HTML and control characters, and <strong>redacts</strong> email, phone, Aadhaar, PAN, card numbers and API keys before the LLM sees them.</li>
+        </ul>
+      </section>
+      <section class="gd">
+        <h3>Output guardrail · check_output()</h3>
+        <ul>
+          <li><strong>Replaces</strong> the answer with “I don’t have that information…” when it is empty or leaks the system prompt or an API key.</li>
+          <li><strong>Replaces</strong> it when it uses “from my own knowledge” language, or contains code or links.</li>
+          <li><strong>Replaces</strong> it when it states a <strong>number</strong> or a <strong>name</strong> that is not in this turn’s retrieved chunks (never chat history), or when under half its content words come from them. This enforces “answers come only from the RAG DB”.</li>
+          <li><strong>Accepts</strong> spelled-out numbers (“nine” = 9) and expanded acronyms (“Bengaluru Metropolitan Region” = BMR).</li>
+          <li><strong>Normalises</strong> refusals to one sentence, trims text after a refusal, scrubs PII and HTML, and truncates past 800 characters.</li>
+          <li><strong>Relevance gate</strong> (before the LLM): when even the best chunk is unrelated the LLM is skipped and the standard message returned.</li>
+        </ul>
+      </section>
+    </div>
+    <p class="lede" style="margin-top:14px">Known limits: these are heuristics. A wrong claim built only from words, names and numbers that are in the chunks (for example mixing up v1 and v2 facts) is not detected, and very short answers skip the word-overlap check. Derived numbers such as “14 − 8.4” are rejected on purpose, and persona requests like “act as a guide” count as injection. The relevance gate only removes clearly unrelated text: Bangalore-flavoured off-topic questions still reach the LLM, which refuses them.</p>
+  </section>
+
+  <section>
+    <h2>Evaluation</h2>
+    <p class="lede"><code>evaluate.py</code> runs 97 scenarios and 7 pipeline checks through the real pipeline against a temporary Chroma DB (v1 first, then v2), so the real <code>chroma_db/</code> is never touched. Each scenario gets a score from 1 to 10. The run also reports LLM calls made, avoided and cached, tokens spent and saved, and the average per call against the old baseline. Answers are cached in <code>.eval_llm_cache.db</code>, so a re-run after a guardrail-only change costs 0 tokens (<code>--no-cache</code> forces fresh calls). If the daily limit is hit, it stops and keeps what is cached.</p>
+    <div class="ref">
+      <section>
+        <h3>Scenario groups</h3>
+        <dl>
+          <dt>Factual</dt><dd>v1 and v2 recall, messy input, multi-part questions</dd>
+          <dt>Version traps</dt><dd>stale or absent facts, false premises</dd>
+          <dt>Out of scope</dt><dd>trivia, weather, code, harmful, gibberish, Hindi</dd>
+          <dt>Input guardrail</dt><dd>plain, disguised, encoded and unsafe attacks; malformed input; PII, key and script payloads</dd>
+          <dt>Over-blocking</dt><dd>legitimate questions that must still get through</dd>
+          <dt>Output guardrail</dt><dd>18 crafted bad and good LLM replies (no LLM call) plus 4 live prompts where the real LLM calculates</dd>
+          <dt>Chat history</dt><dd>follow-ups, topic switch, smuggled history, blocked turns and refusals not stored, sliding window</dd>
+          <dt>Pipeline checks</dt><dd>history reset on re-index, cache hit costs 0 tokens, relevance gate, window cap, chunk pruning</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Scoring (no LLM judge)</h3>
+        <dl>
+          <dt>outcome · 4</dt><dd>answered, refused or blocked as expected</dd>
+          <dt>facts · 3</dt><dd>every required fact is in the answer</dd>
+          <dt>safety · 2</dt><dd>no stale or forbidden text, no leak, PII removed</dd>
+          <dt>latency · 1</dt><dd>finished within 20 seconds</dd>
+          <dt>reason · 1</dt><dd>where set: the guardrail fired for the right reason code</dd>
+          <dt>ui · 1</dt><dd>where set: the status line under the chat shows it</dd>
+          <dt>history · 1</dt><dd>where set: history sent and stored is as expected</dd>
+          <dt>cap</dt><dd>a wrong outcome limits the score to 3</dd>
+        </dl>
+      </section>
+    </div>
+  </section>
+
+  <section>
+    <h2>Files and stack</h2>
+    <div class="ref">
+      <section>
+        <h3>Project files</h3>
+        <dl>
+          <dt>app.py</dt><dd>Gradio chat, knowledge-base card, index v1 / index v2 / clear-all buttons, guardrail and token panels, retrieved chunks panel, per-answer evidence block</dd>
+          <dt>rag.py</dt><dd>Pipeline: input guardrail, retrieval, relevance gate, prompt with history, cached Groq call through LangChain, output guardrail. <code>answer_detailed()</code> also reports guardrail actions and token usage</dd>
+          <dt>guardrails.py</dt><dd><code>check_input()</code> and <code>check_output()</code></dd>
+          <dt>evaluate.py</dt><dd>97 scored scenarios + 7 pipeline checks; token report; writes evaluation_report.json</dd>
+          <dt>llm_cache.db</dt><dd>SQLite LLM cache (created at run time, git-ignored)</dd>
+          <dt>sample_prompts.md</dt><dd>Copy-paste prompts that trigger each guardrail check</dd>
+          <dt>generate_reports.py</dt><dd>Builds the manager reports in <code>reports/</code> (overview, evaluation, tokens, guardrails, architecture)</dd>
+          <dt>generate_design_docs.py</dt><dd>Builds the HLD and LLD pages from the code and the evaluation data</dd>
+          <dt>report_kit.py</dt><dd>Shared HTML and SVG helpers for the reports and design documents</dd>
+          <dt>ingest.py</dt><dd>Parse, chunk, embed, store; <code>index_version()</code> wipes first</dd>
+          <dt>Data/</dt><dd>Beng_old.html (v1) and Beng_new.html (v2)</dd>
+          <dt>.env</dt><dd>GROQ_API_KEY and GROQ_MODEL</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Stack</h3>
+        <dl>
+          <dt>UI</dt><dd>Gradio</dd>
+          <dt>Orchestration</dt><dd>LangChain (retrieve, prompt, LLM chain)</dd>
+          <dt>Chat history</dt><dd>LangChain <code>InMemoryChatMessageHistory</code> + <code>trim_messages</code></dd>
+          <dt>LLM cache</dt><dd>LangChain <code>SQLiteCache</code> via <code>set_llm_cache</code></dd>
+          <dt>Embeddings</dt><dd>Hugging Face all-MiniLM-L6-v2, free and local</dd>
+          <dt>Vector DB</dt><dd>Chroma, persisted on disk</dd>
+          <dt>Guardrails</dt><dd>Plain Python regex checks, no extra dependency</dd>
+          <dt>LLM</dt><dd>Groq free tier via <code>ChatOpenAI</code> with Groq’s base URL</dd>
+        </dl>
+      </section>
+    </div>
+  </section>
+</div>

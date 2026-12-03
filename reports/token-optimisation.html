@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token optimisation report</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #191919; --muted: #5b6068; --line: #dfe2e6; --surface-2: #eef0f3;
+  --s1: #257de0; --s2: #f47230; --link: #1757ac;
+  --good: #006c10; --good-bg: #e3f4e6; --bad: #b3261e; --bad-bg: #fbe4e2; --warn: #8a5a00; --warn-bg: #fdf0d2;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101214; --surface: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #2e3236; --surface-2: #22262a;
+    --s1: #338ced; --s2: #e76624; --link: #84b9f3;
+    --good: #5fd477; --good-bg: #12301a; --bad: #ff8a80; --bad-bg: #3a1a18; --warn: #f5c35a; --warn-bg: #3a2c0c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101214; --surface: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #2e3236; --surface-2: #22262a;
+  --s1: #338ced; --s2: #e76624; --link: #84b9f3;
+  --good: #5fd477; --good-bg: #12301a; --bad: #ff8a80; --bad-bg: #3a1a18; --warn: #f5c35a; --warn-bg: #3a2c0c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); }
+a { color: var(--link); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px 56px; }
+header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-bottom: 0; }
+.brand { padding: 22px 0 6px; }
+.brand small { color: var(--muted); font-size: 0.85rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 4px 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 1.25rem; margin: 40px 0 6px; text-wrap: balance; }
+h3 { font-size: 1rem; margin: 22px 0 4px; }
+p { margin: 8px 0; }
+.lede { color: var(--muted); max-width: 70ch; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+nav a { text-decoration: none; color: var(--muted); padding: 10px 14px; border-bottom: 3px solid transparent; font-weight: 500; }
+nav a:hover { color: var(--fg); }
+nav a.on { color: var(--fg); border-bottom-color: var(--s1); }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 18px 0 6px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat .v { font-size: 2.1rem; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; }
+.stat .l { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+.card > :first-child { margin-top: 0; } .card > :last-child { margin-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th { text-align: left; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.tablewrap.tall { max-height: 560px; overflow-y: auto; }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.pill.ok { background: var(--good-bg); color: var(--good); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.neutral { background: var(--surface-2); color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 10px; margin: 14px 0; }
+.chart h3 { margin: 0 0 2px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 4px; color: var(--muted); font-size: 0.88rem; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+svg text { font-family: var(--font); }
+.seg { display: flex; gap: 2px; height: 30px; margin: 8px 0; }
+.seg div { border-radius: 4px; color: #fff; font-size: 0.82rem; font-weight: 600; padding: 0 8px; display: flex; align-items: center; white-space: nowrap; }
+details { margin: 8px 0; } summary { cursor: pointer; color: var(--link); }
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 14px 0; }
+.flow .step { flex: 1 1 130px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.flow .step.g { border-color: var(--s2); }
+.flow .step b { display: block; } .flow .step span { color: var(--muted); font-size: 0.86rem; }
+.flow .arrow { align-self: center; color: var(--muted); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+.filters input, .filters select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); min-width: 200px; }
+footer { color: var(--muted); font-size: 0.82rem; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 640px) { h1 { font-size: 1.5rem; } .stat .v { font-size: 1.7rem; } }
+@media print {
+  body { background: #fff; } nav, .filters, summary { display: none; } details > * { display: block; }
+  .tablewrap.tall { max-height: none; overflow: visible; } .card, .stat, .chart { break-inside: avoid; }
+  header.top { border: 0; } h2 { break-after: avoid; }
+}
+
+.toc { columns: 2 300px; column-gap: 32px; margin: 16px 0; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.toc a { display: block; padding: 2px 0; text-decoration: none; break-inside: avoid; }
+.toc .n { color: var(--muted); display: inline-block; width: 2.4em; font-variant-numeric: tabular-nums; }
+h2[id], h3[id] { scroll-margin-top: 12px; }
+h2 .n, h3 .n { color: var(--muted); font-weight: 500; margin-right: 8px; }
+h3 { margin-top: 26px; }
+pre.code { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 0.83rem/1.5 var(--mono); margin: 10px 0; white-space: pre; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 14px 0; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.diagram figcaption { color: var(--muted); font-size: 0.86rem; margin-top: 6px; }
+figure.diagram { margin: 14px 0; }
+.callout { border-left: 4px solid var(--s1); background: var(--surface); border-radius: 0 8px 8px 0; padding: 10px 14px; margin: 12px 0; }
+.callout.warn { border-left-color: var(--s2); }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 20px; margin: 12px 0; }
+.meta dt { color: var(--muted); } .meta dd { margin: 0; }
+.sq-box { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.2; }
+.sq-life { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.sq-msg { stroke: var(--s1); stroke-width: 1.6; fill: none; }
+.sq-ret { stroke: var(--muted); stroke-width: 1.4; fill: none; stroke-dasharray: 5 3; }
+.sq-note { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1; }
+.sq-t { font-size: 11.5px; fill: var(--fg); } .sq-h { font-size: 12px; font-weight: 600; fill: var(--fg); }
+.sq-n { font-size: 11px; fill: var(--warn); }
+.ah-s1 { fill: var(--s1); } .ah-mu { fill: var(--muted); } .ah-s2 { fill: var(--s2); }
+.d-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; } .d-box.g { stroke: var(--s2); } .d-box.ext { stroke-dasharray: 5 4; }
+.d-box.core { fill: var(--surface-2); stroke: var(--s1); } .d-box.db { fill: var(--surface-2); stroke: var(--fg); }
+.d-t1 { font-size: 13px; font-weight: 600; fill: var(--fg); } .d-t2 { font-size: 11.5px; fill: var(--muted); }
+.d-line { stroke: var(--s1); stroke-width: 1.7; fill: none; } .d-line.dash { stroke: var(--muted); stroke-dasharray: 5 4; } .d-line.g { stroke: var(--s2); }
+.d-lbl { font-size: 11px; fill: var(--muted); }
+@media print { .toc { columns: 2; } .diagram svg { min-width: 0; } }
+</style></head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><small>Bangalore RAG Chatbot · project report</small>
+  <h1>Token optimisation report</h1><p class="lede">How token use per question was reduced, what it costs in trade-offs, and the evidence.</p></div>
+  <nav><a href="index.html">Overview</a><a href="evaluation.html">Evaluation</a><a href="token-optimisation.html" class=on>Token optimisation</a><a href="guardrails.html">Guardrails</a><a href="hld.html">HLD</a><a href="lld.html">LLD</a><a href="architecture.html">Architecture</a></nav>
+</div></header>
+<main class="wrap">
+
+<div class="stats">
+  <div class="stat"><div class="v">-32%</div><div class="l">tokens per call on the same 5 questions (2,838 → 1,940)</div></div>
+  <div class="stat"><div class="v">-41%</div><div class="l">output tokens; hidden reasoning fell from 314 to 87</div></div>
+  <div class="stat"><div class="v">390</div><div class="l">average tokens per call in the full evaluation (was about 568)</div></div>
+  <div class="stat"><div class="v">32 of 91</div><div class="l">evaluation questions needed no AI call at all</div></div>
+</div>
+
+<h2>Why it matters</h2>
+<p class="lede">Groq’s free tier allows 200,000 tokens a day. While testing this project we used the whole allowance, and the evaluation run stopped on a rate-limit error. That is the practical reason to spend fewer tokens per question, and to answer repeats from a cache.</p>
+
+<h2>Before and after</h2>
+<div class="chart"><h3>Tokens for the same 5 questions (cache off)</h3>
+<div class="legend"><span><i style="background:var(--s1)"></i>Before</span><span><i style="background:var(--s2)"></i>After</span></div><svg viewBox="0 0 760 172" role="img" aria-label="Tokens before and after optimisation for the same five questions"><text x="140" y="21" text-anchor="end" font-size="12.5" fill="var(--muted)">Input tokens</text><g><title>Input tokens · Before: 2,287</title><path d="M150.0,2.0 H686.0 A4,4 0 0 1 690.0,6.0 V16.0 A4,4 0 0 1 686.0,20.0 H150.0 Z" fill="var(--s1)"/><text x="698.0" y="15.3" font-size="12.5" font-weight="600" fill="var(--fg)">2,287</text></g><g><title>Input tokens · After: 1,617</title><path d="M150.0,22.0 H527.8 A4,4 0 0 1 531.8,26.0 V36.0 A4,4 0 0 1 527.8,40.0 H150.0 Z" fill="var(--s2)"/><text x="539.8" y="35.3" font-size="12.5" font-weight="600" fill="var(--fg)">1,617</text></g><text x="140" y="77" text-anchor="end" font-size="12.5" fill="var(--muted)">Output tokens</text><g><title>Output tokens · Before: 551</title><path d="M150.0,58.0 H276.1 A4,4 0 0 1 280.1,62.0 V72.0 A4,4 0 0 1 276.1,76.0 H150.0 Z" fill="var(--s1)"/><text x="288.1" y="71.3" font-size="12.5" font-weight="600" fill="var(--fg)">551</text></g><g><title>Output tokens · After: 323</title><path d="M150.0,78.0 H222.3 A4,4 0 0 1 226.3,82.0 V92.0 A4,4 0 0 1 222.3,96.0 H150.0 Z" fill="var(--s2)"/><text x="234.3" y="91.3" font-size="12.5" font-weight="600" fill="var(--fg)">323</text></g><text x="140" y="133" text-anchor="end" font-size="12.5" fill="var(--muted)">Hidden reasoning</text><g><title>Hidden reasoning · Before: 314</title><path d="M150.0,114.0 H220.1 A4,4 0 0 1 224.1,118.0 V128.0 A4,4 0 0 1 220.1,132.0 H150.0 Z" fill="var(--s1)"/><text x="232.1" y="127.3" font-size="12.5" font-weight="600" fill="var(--fg)">314</text></g><g><title>Hidden reasoning · After: 87</title><path d="M150.0,134.0 H166.5 A4,4 0 0 1 170.5,138.0 V148.0 A4,4 0 0 1 166.5,152.0 H150.0 Z" fill="var(--s2)"/><text x="178.5" y="147.3" font-size="12.5" font-weight="600" fill="var(--fg)">87</text></g></svg>
+<details><summary>Show the numbers</summary><div class="tablewrap "><table><thead><tr><th class="">Measure (5 questions)</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead><tbody><tr><td class="">Input tokens</td><td class="num">2,287</td><td class="num">1,617</td><td class="num">-29%</td></tr><tr><td class="">Output tokens</td><td class="num">551</td><td class="num">323</td><td class="num">-41%</td></tr><tr><td class="">of which hidden reasoning</td><td class="num">314</td><td class="num">87</td><td class="num">-72%</td></tr><tr><td class=""><b>Total</b></td><td class="num"><b>2,838</b></td><td class="num"><b>1,940</b></td><td class="num"><b>-32%</b></td></tr></tbody></table></div></details></div>
+
+<div class="chart"><h3>Where the 91 evaluation questions went</h3>
+<div class="legend"><span><i style="background:var(--s1)"></i>Answered by the AI model</span><span><i style="background:var(--s2)"></i>No AI call needed: blocked by the input guardrail or skipped by the relevance gate</span></div>
+<div class="seg" role="img" aria-label="Of 91 evaluation questions, 59 needed the AI model and 32 did not"><div style="width:64.84%;background:var(--s1)" title="Answered by the AI model: 59 (65%)">59 · 65%</div><div style="width:35.16%;background:var(--s2)" title="Handled with no AI call (blocked or unrelated): 32 (35%)">32 · 35%</div></div>
+<p class="muted small">Source: the last complete evaluation run (cache off). Cached answers would reduce the model calls further.</p></div>
+
+<h2>The cache in practice</h2>
+<div class="stats">
+  <div class="stat"><div class="v">24 of 25</div><div class="l">AI calls answered from the cache on a re-run</div></div>
+  <div class="stat"><div class="v">8,463</div><div class="l">tokens saved on that run (only 463 were spent)</div></div>
+  <div class="stat"><div class="v">0</div><div class="l">tokens to repeat a question, even after the daily limit is reached</div></div>
+</div>
+<p class="muted small">From the last cached evaluation run, which Groq’s daily limit stopped after 51 of 97 scenarios. The cache is why that run could still finish most of its work.</p>
+
+<h2>What was applied</h2>
+<div class="tablewrap "><table><thead><tr><th class="">Change</th><th class="">What it does</th><th class="">Effect</th><th class="">Trade-off / risk</th></tr></thead><tbody><tr><td class="">Low reasoning effort</td><td class="">The model spent most of its output on hidden “thinking”. Setting it to low cut that by about 70%.</td><td class="">Biggest saving</td><td class="">Occasionally calculates a figure instead of refusing; the output guardrail catches those.</td></tr><tr><td class="">Output cap</td><td class="">Max 500 tokens and “at most 3 short sentences or 5 bullets”; answers cut at 800 characters.</td><td class="">Shorter answers</td><td class="">None observed in testing.</td></tr><tr><td class="">Smaller context</td><td class="">Duplicate chunk tags removed. The best 2 chunks are always sent, more only if close to the best.</td><td class="">About 30% fewer input tokens</td><td class="">Multi-part questions still get every chunk they need (checked).</td></tr><tr><td class="">Relevance gate</td><td class="">If nothing retrieved is related to the question, the model is not called at all.</td><td class="">0 tokens for gibberish, chit-chat, code requests</td><td class="">Only removes clearly unrelated text; valid questions, typos and Hindi score well above the cut-off.</td></tr><tr><td class="">Safety blocks</td><td class="">Attacks and malformed input are stopped before search and before the model.</td><td class="">0 tokens per attack</td><td class="">None.</td></tr><tr><td class="">Response cache</td><td class="">LangChain SQLite cache: the same prompt is answered from disk.</td><td class="">0 tokens on repeats; works even when the daily limit is hit</td><td class="">Key includes the full prompt, so a new data version never returns an old answer.</td></tr><tr><td class="">Lean chat history</td><td class="">History is sent only for follow-ups, last 4 messages, with no extra “rewrite the question” model call.</td><td class="">Standalone questions stay cheap and cacheable</td><td class="">Follow-up detection is rule-based, so unusual phrasing may not count as a follow-up.</td></tr><tr><td class="">Token metering</td><td class="">LangChain usage callback records input, output and reasoning tokens for every answer.</td><td class="">Makes savings visible in the UI and reports</td><td class="">None.</td></tr></tbody></table></div>
+
+<h2>Chat history, kept cheap and safe</h2>
+<div class="grid2">
+  <div class="card"><h3>Rules</h3><ul>
+   <li>One history per browser session (LangChain <code>InMemoryChatMessageHistory</code>), trimmed to the last 4 messages with <code>trim_messages</code>.</li>
+   <li>Sent <b>only for follow-ups</b> (“And the metro?”). Standalone questions get none.</li>
+   <li>A follow-up is made searchable by prepending the previous question, with no extra model call.</li></ul></div>
+  <div class="card"><h3>What is never remembered</h3><ul>
+   <li>Blocked attacks, refusals, replaced answers, or the same question twice in a row.</li>
+   <li>Everything is cleared when the data version is updated, so old answers never leak into new ones.</li>
+   <li>History is kept in memory only: it is lost when the app restarts.</li></ul></div>
+</div>
+
+<h2>Considered and deliberately not applied</h2>
+<div class="tablewrap "><table><thead><tr><th class="">Technique</th><th class="">Why not here</th></tr></thead><tbody><tr><td class="">Provider prompt caching</td><td class="">The fixed part of the prompt is only about 70 tokens.</td></tr><tr><td class="">Model routing</td><td class="">There is one small model; nothing cheaper to route to.</td></tr><tr><td class="">Prompt compression (LLMLingua)</td><td class="">The whole context is about 350 tokens; compression would add complexity for little gain.</td></tr><tr><td class="">Summarising old history</td><td class="">Needs an extra model call that costs more than a 2-turn window.</td></tr><tr><td class="">Semantic caching (GPTCache)</td><td class="">Could return an answer from the other data version. The exact-match cache is safe.</td></tr><tr><td class="">Batch API</td><td class="">Nothing runs offline except the evaluation, which uses the cache instead.</td></tr></tbody></table></div>
+
+<h2>Settings</h2>
+<p class="lede">All values can be changed in the <code>.env</code> file without touching code.</p>
+<div class="tablewrap "><table><thead><tr><th class="">Setting</th><th class="">Default</th><th class="">Notes</th></tr></thead><tbody><tr><td class="">GROQ_REASONING_EFFORT</td><td class="">low</td><td class="">Empty it for models that do not support the setting</td></tr><tr><td class="">MAX_OUTPUT_TOKENS</td><td class="">500</td><td class="">Includes hidden reasoning tokens</td></tr><tr><td class="">RETRIEVE_K / MIN_CHUNKS</td><td class="">4 / 2</td><td class="">Chunks fetched / always sent</td></tr><tr><td class="">RELEVANCE_MARGIN</td><td class="">0.30</td><td class="">How close an extra chunk must be to the best</td></tr><tr><td class="">HISTORY_MESSAGES</td><td class="">4</td><td class="">0 turns history off</td></tr><tr><td class="">LLM_CACHE / LLM_CACHE_PATH</td><td class="">sqlite / llm_cache.db</td><td class="">sqlite, memory or off</td></tr></tbody></table></div>
+
+<h2>Caveats</h2>
+<div class="card"><ul>
+ <li>The before/after figures are from one manual test on 5 questions, not a statistical benchmark. The evaluation average (390 vs about 568 tokens per call) agrees with it but uses a different question mix.</li>
+ <li>With low reasoning effort the model computes derived figures a little more often (for example “economy per person”). The output guardrail replaces them because those numbers are not in the knowledge base.</li>
+ <li>The relevance gate catches clearly unrelated text only. A question such as “What is the capital of France?” still reaches the model, which refuses it.</li>
+</ul></div>
+
+<footer>Generated 2026-12-03 by generate_reports.py · Model: openai/gpt-oss-20b (Groq) · Embeddings: all-MiniLM-L6-v2 (local) · Vector DB: Chroma · Framework: LangChain</footer>
+</main>
+<script></script>
+</body></html>
