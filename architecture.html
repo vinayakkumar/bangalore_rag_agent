@@ -141,17 +141,28 @@
   .ref section { min-width: 0; }
   .gd ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.92rem; display: flex; flex-direction: column; gap: 4px; }
   .gd li strong { color: var(--fg); font-weight: 600; }
+  .ui-mock { display: grid; grid-template-columns: 250px 1fr; gap: 12px; margin-top: 14px; }
+  .ui-mock .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .ui-box { border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 12px; font-size: 0.88rem; min-width: 0; }
+  .ui-box b { display: block; font-family: var(--font-head); font-size: 0.95rem; margin-bottom: 2px; }
+  .ui-box span { color: var(--muted); }
+  .ui-box.ix { border-color: var(--ix); background: var(--ix-bg); }
+  .ui-box.q { border-color: var(--q); background: var(--q-bg); }
+  .ui-box.g { border-color: var(--g); background: var(--g-bg); }
+  .ui-hero { grid-column: 1 / -1; }
+  .ui-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 720px) { .ui-mock { grid-template-columns: 1fr; } .ui-row { grid-template-columns: 1fr; } }
 </style>
 
 <div class="wrap">
   <header>
     <h1>Bangalore RAG Architecture</h1>
-    <p class="lede">A chatbot that answers only from a Chroma vector database. The database holds one version of the Bangalore page at a time, and the Update button swaps v1 for v2. An input guardrail checks every question before it is searched, a relevance gate skips the LLM for unrelated text, and an output guardrail checks every answer before it is shown. Short chat history and a response cache keep the token bill small.</p>
+    <p class="lede">A chatbot that answers only from a Chroma vector database. The database holds one version of the Bangalore page at a time. The index v1 and index v2 buttons swap the version, and Clear all caches and DB empties the database and every cache. An input guardrail checks every question before it is searched, a relevance gate skips the LLM for unrelated text, and an output guardrail checks every answer before it is shown. Short chat history and a response cache keep the token bill small. Every answer carries its own evidence: the guardrail outcome, the token cost and the chunks used.</p>
   </header>
 
   <figure>
     <div class="scroll">
-      <svg viewBox="0 0 1060 580" role="img" aria-label="Two flows around a Chroma database. Indexing: HTML files are parsed, chunked, embedded and written to Chroma. Answering: the question passes the input guardrail, is embedded and searched, a relevance gate skips the LLM when nothing is related, the prompt combines the system text, a short chat history, the chunks and the question, the Groq LLM answers with low reasoning effort and a token cap through a SQLite cache, the output guardrail checks the reply, and the answer returns to the Gradio chat. Blocked or unrelated questions skip the LLM.">
+      <svg viewBox="0 0 1060 580" role="img" aria-label="Two flows around a Chroma database. Indexing: HTML files are parsed, chunked, embedded and written to Chroma. Answering: the question passes the input guardrail, is embedded and searched, a relevance gate skips the LLM when nothing is related, the prompt combines the system text, a short chat history, the chunks and the question, the Groq LLM answers with low reasoning effort and a token cap through a SQLite cache, the output guardrail checks the reply, and the answer returns to the Gradio chat. Blocked or unrelated questions skip the LLM. The Gradio UI has a knowledge-base card, index v1, index v2 and clear-all buttons, guardrail, token and chunk panels and a per-answer evidence block.">
         <defs>
           <marker id="ah-ix" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-ix" d="M0,0 L10,5 L0,10 z"/></marker>
           <marker id="ah-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-g" d="M0,0 L10,5 L0,10 z"/></marker>
@@ -161,14 +172,17 @@
         <!-- Gradio UI -->
         <rect class="ui" x="20" y="60" width="120" height="340" rx="8"/>
         <rect class="box-ix" x="28" y="66" width="104" height="62" rx="6"/>
-        <text class="t1" x="80" y="88" text-anchor="middle">Update button</text>
-        <text class="t2" x="80" y="104" text-anchor="middle">re-index as v2</text>
+        <text class="t1" x="80" y="88" text-anchor="middle">Index buttons</text>
+        <text class="t2" x="80" y="104" text-anchor="middle">index v1 or v2</text>
         <text class="t2" x="80" y="119" text-anchor="middle">+ clear history</text>
-        <text class="t1" x="80" y="205" text-anchor="middle">Gradio UI</text>
-        <text class="t2" x="80" y="223" text-anchor="middle">app.py</text>
-        <text class="t2" x="80" y="247" text-anchor="middle">shows DB version,</text>
-        <text class="t2" x="80" y="262" text-anchor="middle">guardrail and</text>
-        <text class="t2" x="80" y="277" text-anchor="middle">token usage</text>
+        <rect class="box-ix" x="28" y="136" width="104" height="48" rx="6"/>
+        <text class="t1" x="80" y="156" text-anchor="middle">Clear all</text>
+        <text class="t2" x="80" y="172" text-anchor="middle">DB + caches</text>
+        <text class="t1" x="80" y="212" text-anchor="middle">Gradio UI</text>
+        <text class="t2" x="80" y="228" text-anchor="middle">app.py</text>
+        <text class="t2" x="80" y="250" text-anchor="middle">DB status card,</text>
+        <text class="t2" x="80" y="265" text-anchor="middle">guardrail + token</text>
+        <text class="t2" x="80" y="280" text-anchor="middle">panels, evidence</text>
         <rect class="box-q" x="28" y="336" width="104" height="58" rx="6"/>
         <text class="t1" x="80" y="362" text-anchor="middle">Chat box</text>
         <text class="t2" x="80" y="379" text-anchor="middle">asks a question</text>
@@ -191,17 +205,19 @@
         <text class="t2" x="960" y="117" text-anchor="middle">free, runs locally</text>
 
         <line class="flow-ix" x1="140" y1="95" x2="205" y2="95" marker-end="url(#ah-ix)"/>
-        <text class="lbl-ix" x="172" y="88" text-anchor="middle">index v2</text>
+        <text class="lbl-ix" x="172" y="88" text-anchor="middle">v1 / v2</text>
         <line class="flow-ix" x1="365" y1="95" x2="430" y2="95" marker-end="url(#ah-ix)"/>
         <line class="flow-ix" x1="590" y1="95" x2="655" y2="95" marker-end="url(#ah-ix)"/>
         <line class="flow-ix" x1="815" y1="95" x2="880" y2="95" marker-end="url(#ah-ix)"/>
         <line class="flow-ix" x1="960" y1="130" x2="960" y2="190" marker-end="url(#ah-ix)"/>
         <text class="lbl-ix" x="950" y="164" text-anchor="end">write: wipe old, insert new</text>
 
+        <path class="flow-ix" d="M140,160 H172 V220 H205" marker-end="url(#ah-ix)"/>
+
         <!-- Chroma -->
         <rect class="db" x="205" y="190" width="835" height="60" rx="8"/>
         <text class="t1" x="622" y="215" text-anchor="middle">Chroma vector DB</text>
-        <text class="t2" x="622" y="234" text-anchor="middle">collection “bangalore” in chroma_db/ · holds one version at a time (v1 or v2)</text>
+        <text class="t2" x="622" y="234" text-anchor="middle">collection “bangalore” in chroma_db/ · holds one version at a time (v1 or v2); Clear all empties it</text>
 
         <!-- Answering lane -->
         <text class="lane lane-q" x="205" y="316">Answering · rag.py + guardrails.py</text>
@@ -262,20 +278,54 @@
         <path class="flow-g" d="M551,400 V545" marker-end="url(#ah-g)"/>
         <text class="lbl-g" x="541" y="436" text-anchor="end">unrelated: 0 tokens</text>
         <path class="flow-q" d="M981,400 V545 H80 V400" marker-end="url(#ah-q)"/>
-        <text class="lbl-q" x="770" y="538" text-anchor="middle">answer (or safe message) + chunks + token usage</text>
+        <text class="lbl-q" x="770" y="538" text-anchor="middle">answer (or safe message) + evidence: guardrails, chunks, token usage</text>
       </svg>
     </div>
-    <figcaption>Teal arrows write documents into the database. Orange arrows read from it. Magenta marks the guardrails, the relevance gate and the paths that skip the LLM. The LLM never sees the HTML directly, only the two to four chunks that survive pruning, so a stale or empty database changes the answer. Blocked and unrelated questions are answered with a safe message and cost zero tokens; repeated questions are answered from the cache.</figcaption>
+    <figcaption>Teal arrows write documents into the database. Orange arrows read from it. Magenta marks the guardrails, the relevance gate and the paths that skip the LLM. The LLM never sees the HTML directly, only the two to four chunks that survive pruning, so a stale or empty database changes the answer. Blocked and unrelated questions are answered with a safe message and cost zero tokens; repeated questions are answered from the cache. The Clear all button (teal arrow into the database) also empties the LLM cache, the evaluation cache and every chat history.</figcaption>
   </figure>
 
   <section>
-    <h2>What the Update button does</h2>
+    <h2>The user interface</h2>
+    <p class="lede">The final UI (<code>app.py</code>) is a themed dashboard. The colours match the diagram: teal for the knowledge base, orange for answering, magenta for the guardrails and the clear action.</p>
+    <div class="ui-mock">
+      <div class="ui-box ui-hero"><b>Header</b><span>Bengaluru Knowledge Assistant, with the model and stack badges</span></div>
+      <div class="col">
+        <div class="ui-box ix"><b>Knowledge-base card</b><span>version pill (v1 · 2024, v2 · 2026 or EMPTY), chunk count, document version and date</span></div>
+        <div class="ui-box ix"><b>Update embeddings (index v1 only)</b><span>wipe the DB, index v1, clear every chat history</span></div>
+        <div class="ui-box ix"><b>Update embeddings (index v2)</b><span>wipe the DB, index v2, clear every chat history</span></div>
+        <div class="ui-box g"><b>Clear all caches and DB</b><span>asks “Yes, clear everything / Cancel”, then empties the DB, the LLM cache, the evaluation cache and all chat histories</span></div>
+      </div>
+      <div class="col">
+        <div class="ui-box q"><b>Chat</b><span>question box and answers. Each answer has a collapsible Evidence line: guardrail outcome, token cost and the exact chunks used</span></div>
+        <div class="ui-row">
+          <div class="ui-box g"><b>Guardrails panel</b><span>input guardrail, relevance gate and output guardrail for the last question</span></div>
+          <div class="ui-box q"><b>Token usage panel</b><span>this answer and the session: tokens, skipped calls, cache hits, tokens saved</span></div>
+        </div>
+        <div class="ui-box q"><b>Retrieved chunks</b><span>proof the answer came from the DB</span></div>
+        <div class="ui-box"><b>Try asking</b><span>one-click examples: city facts, politics and Siddaramaiah, guardrail demos</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What the index buttons do</h2>
     <ol class="seq">
-      <li><strong>Click</strong><span>The UI calls <code>index_version("v2")</code>.</span></li>
-      <li><strong>Wipe</strong><span>The “bangalore” collection is deleted, so no v1 chunk can be retrieved.</span></li>
-      <li><strong>Re-index</strong><span><code>Beng_new.html</code> is parsed, chunked, embedded and stored.</span></li>
-      <li><strong>Reset</strong><span>Every chat history is cleared, so no answer about v1 is reused as context.</span></li>
-      <li><strong>Ask again</strong><span>The same question now retrieves v2 chunks, for example 14 million people instead of 8.4 million.</span></li>
+      <li><strong>Click</strong><span>The UI calls <code>index_version("v1")</code> or <code>index_version("v2")</code>.</span></li>
+      <li><strong>Wipe</strong><span>The “bangalore” collection is deleted, so no chunk of the other version can be retrieved.</span></li>
+      <li><strong>Re-index</strong><span><code>Beng_old.html</code> or <code>Beng_new.html</code> is parsed, chunked, embedded and stored.</span></li>
+      <li><strong>Reset</strong><span>Every chat history is cleared, so no answer about the other version is reused as context.</span></li>
+      <li><strong>Ask again</strong><span>The same question now retrieves the new chunks, for example 14 million people (v2) instead of 8.4 million (v1).</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>What Clear all caches and DB does</h2>
+    <ol class="seq">
+      <li><strong>Confirm</strong><span>The button first shows “Yes, clear everything” and “Cancel”, so a stray click cannot wipe the data.</span></li>
+      <li><strong>Empty the DB</strong><span><code>clear_database()</code> deletes the “bangalore” collection. The status card shows EMPTY.</span></li>
+      <li><strong>Empty the caches</strong><span><code>clear_all_caches()</code> clears the LLM answer cache, the evaluation cache and every chat history.</span></li>
+      <li><strong>Reset the view</strong><span>The chat and the three panels are emptied. Until a version is indexed, questions get the standard “I don’t have that information” reply at 0 tokens.</span></li>
+      <li><strong>Recover</strong><span>Click an index button, or reload the page: an empty DB is re-indexed with v1 on load.</span></li>
     </ol>
   </section>
 
@@ -285,7 +335,7 @@
     <div class="stat">
       <div><b>−32%</b><span>tokens per call on the same 5 questions (2,838 to 1,940)</span></div>
       <div><b>−41%</b><span>output tokens; hidden reasoning fell from 314 to 87</span></div>
-      <div><b>390</b><span>average tokens per LLM call in the evaluation, vs about 568 before</span></div>
+      <div><b>397</b><span>average tokens per LLM call in the evaluation, vs about 568 before</span></div>
       <div><b>32 of 91</b><span>evaluation questions needed no LLM call at all</span></div>
     </div>
     <div class="tblwrap">
@@ -401,6 +451,8 @@
         <h3>Project files</h3>
         <dl>
           <dt>app.py</dt><dd>Gradio chat, knowledge-base card, index v1 / index v2 / clear-all buttons, guardrail and token panels, retrieved chunks panel, per-answer evidence block</dd>
+          <dt>run.sh</dt><dd>Launcher that restarts <code>app.py</code> if the process crashes</dd>
+          <dt>app_classic.py / app_original.py</dt><dd>Earlier UIs kept for reference: the plain UI with the v1 and clear-all buttons, and the pure original with a single Update button</dd>
           <dt>rag.py</dt><dd>Pipeline: input guardrail, retrieval, relevance gate, prompt with history, cached Groq call through LangChain, output guardrail. <code>answer_detailed()</code> also reports guardrail actions and token usage</dd>
           <dt>guardrails.py</dt><dd><code>check_input()</code> and <code>check_output()</code></dd>
           <dt>evaluate.py</dt><dd>97 scored scenarios + 7 pipeline checks; token report; writes evaluation_report.json</dd>
@@ -409,7 +461,7 @@
           <dt>generate_reports.py</dt><dd>Builds the manager reports in <code>reports/</code> (overview, evaluation, tokens, guardrails, architecture)</dd>
           <dt>generate_design_docs.py</dt><dd>Builds the HLD and LLD pages from the code and the evaluation data</dd>
           <dt>report_kit.py</dt><dd>Shared HTML and SVG helpers for the reports and design documents</dd>
-          <dt>ingest.py</dt><dd>Parse, chunk, embed, store; <code>index_version()</code> wipes first</dd>
+          <dt>ingest.py</dt><dd>Parse, chunk, embed, store; <code>index_version()</code> wipes first; <code>clear_database()</code> empties the DB</dd>
           <dt>Data/</dt><dd>Beng_old.html (v1) and Beng_new.html (v2)</dd>
           <dt>.env</dt><dd>GROQ_API_KEY and GROQ_MODEL</dd>
         </dl>
@@ -417,7 +469,7 @@
       <section>
         <h3>Stack</h3>
         <dl>
-          <dt>UI</dt><dd>Gradio</dd>
+          <dt>UI</dt><dd>Gradio 6 with a custom theme and CSS</dd>
           <dt>Orchestration</dt><dd>LangChain (retrieve, prompt, LLM chain)</dd>
           <dt>Chat history</dt><dd>LangChain <code>InMemoryChatMessageHistory</code> + <code>trim_messages</code></dd>
           <dt>LLM cache</dt><dd>LangChain <code>SQLiteCache</code> via <code>set_llm_cache</code></dd>

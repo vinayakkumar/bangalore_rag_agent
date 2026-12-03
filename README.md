@@ -89,7 +89,32 @@ question
   → remember the turn          only if it was a real, guarded answer
 ```
 
-A diagram is in [architecture.html](architecture.html); the full design is in the HLD and LLD (see [Reports and documents](#reports-and-documents)).
+### Architecture at a glance
+
+```
+Browser: Gradio UI (app.py)
+ ├─ left panel  knowledge-base card · Update (index v1 only) · Update (index v2) · Clear all caches and DB
+ ├─ chat        question box · answers, each with a collapsible Evidence block
+ └─ panels      Guardrails · Token usage · Retrieved chunks · Try asking
+        │ question                                  ▲ answer + evidence (guardrails, tokens, chunks)
+        ▼                                           │
+ rag.py  answer_detailed() ── guardrails.py: input guardrail · relevance gate · output guardrail
+        │                 └── LangChain SQLiteCache (llm_cache.db) · chat history (in memory)
+        ├──────────────► Chroma vector DB (chroma_db/, one version at a time)
+        └──────────────► Groq LLM (openai/gpt-oss-20b)
+                                      ▲
+ ingest.py  Data/Beng_old.html (v1) · Data/Beng_new.html (v2)  →  parse → chunk → embed (MiniLM) → write
+```
+
+What the admin buttons do:
+
+| Button | Effect |
+|---|---|
+| Update embeddings (index v1 only) | wipe the DB, index v1, clear every chat history |
+| Update embeddings (index v2) | wipe the DB, index v2, clear every chat history |
+| Clear all caches and DB (asks to confirm) | empty the DB, the LLM answer cache, the evaluation cache and every chat history; reloading the page re-indexes v1 |
+
+A coloured diagram with the UI layout is in [architecture.html](architecture.html); the full design is in the HLD and LLD (see [Reports and documents](#reports-and-documents)).
 
 ## Configuration
 
